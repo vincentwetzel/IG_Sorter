@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- **Sorting Undo recovery**: each Sort action can be undone as one operation, including source duplicates removed during that action. Duplicate sources are copied back from their matched output file; failed restores stay in undo history for retry and the UI reports partial failures.
 - **Account cleanup table**: added account search, a missing-name filter, inline editing of account/name/type fields, and removal of the selected entry. Pending edits are applied together with Save Changes.
 - **Unknown-file grouping**: unknown filename types start as individual files and are combined only when they share a directory and have creation/save times within five seconds of the cluster's first file; files without a usable timestamp remain separate.
 - **Favorite quick-fill layout**: buttons stay on one row and overflow entries are hidden when the panel is too narrow. Name ghost completion is limited to typing at the end of the field.

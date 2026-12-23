@@ -59,7 +59,7 @@ Before a batch can be sorted, its account or the person name entered for the bat
 
 ## Duplicate handling and file removal
 
-The sorting pipeline checks exact-byte duplicates while preparing groups and while sorting. When it finds a duplicate, it removes the source file directly. This automatic path does not send the file to the Recycle Bin and is not covered by the sorting undo action. Review this behavior before pointing the app at valuable source files. The separate Duplicate Finder screen is for manual review; files deleted there go to the Recycle Bin and can be restored with its undo workflow.
+The sorting pipeline checks for exact-byte duplicates when a batch is sorted. A match is removed directly from the source rather than sent to the Recycle Bin. The Sorting screen's Undo action can restore a removed duplicate by copying it from the matching file in the output folder; if that output copy is unavailable, Undo reports the failure and keeps it available to retry. Undo applies to the most recent Sort action, including all files handled by that action. The separate Duplicate Finder screen is for manual review; files deleted there go to the Recycle Bin and can be restored with its own undo workflow.
 
 ## Repository layout
 

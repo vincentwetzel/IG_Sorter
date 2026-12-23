@@ -772,9 +772,10 @@ void SortingScreen::handleUndo() {
     m_headerLabel->setText("Undoing last sort... Please wait.");
     auto* enginePtr = m_engine;
 
-    auto* watcher = new QFutureWatcher<QStringList>(this);
-    connect(watcher, &QFutureWatcher<QStringList>::finished, this, [this, watcher]() {
-        QStringList restoredPaths = watcher->result();
+    auto* watcher = new QFutureWatcher<UndoResult>(this);
+    connect(watcher, &QFutureWatcher<UndoResult>::finished, this, [this, watcher]() {
+        const UndoResult result = watcher->result();
+        const QStringList& restoredPaths = result.restoredPaths;
         
         if (!restoredPaths.isEmpty()) {
             m_filesSorted = qMax(0, m_filesSorted - restoredPaths.size());
@@ -807,10 +808,21 @@ void SortingScreen::handleUndo() {
             updateUndoButton();
 
             int count = restoredPaths.size();
-            QString msg = QString("Restored %1 file%2 to the source directory.\nYou can now re-sort these files.").arg(count).arg(count > 1 ? "s" : "");
-            QMessageBox::information(this, "Undo Successful", msg);
-        } else {
-            QMessageBox::warning(this, "Undo Failed", "Failed to restore files. They may have been deleted or moved elsewhere.");
+            QString msg = QString("Restored %1 file%2 to the source directory.\nYou can now re-sort these files.")
+                              .arg(count).arg(count > 1 ? "s" : "");
+            if (!result.failedPaths.isEmpty()) {
+                msg += QString("\n\n%1 file%2 could not be restored. Undo remains available to retry.")
+                           .arg(result.failedPaths.size())
+                           .arg(result.failedPaths.size() > 1 ? "s" : "");
+                QMessageBox::warning(this, "Undo Partially Successful", msg);
+            } else {
+                QMessageBox::information(this, "Undo Successful", msg);
+            }
+        } else if (!result.failedPaths.isEmpty()) {
+            QMessageBox::warning(this, "Undo Failed",
+                QString("Could not restore %1 file%2. Undo remains available to retry.")
+                    .arg(result.failedPaths.size())
+                    .arg(result.failedPaths.size() > 1 ? "s" : ""));
         }
 
         m_sortPanel->setEnabled(true);
@@ -820,7 +832,7 @@ void SortingScreen::handleUndo() {
         watcher->deleteLater();
     });
 
-    QFuture<QStringList> future = QtConcurrent::run([enginePtr]() {
+    QFuture<UndoResult> future = QtConcurrent::run([enginePtr]() {
         QMutexLocker locker(&s_sortMutex);
         return enginePtr->undoLastSort();
     });

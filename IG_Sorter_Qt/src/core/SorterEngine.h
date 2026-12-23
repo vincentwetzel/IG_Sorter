@@ -14,11 +14,17 @@ struct SortResult {
     QStringList errorMessages;
 };
 
+struct UndoResult {
+    QStringList restoredPaths;
+    QStringList failedPaths;
+};
+
 // Records where sorted files were moved from/to for undo
 struct SortOperation {
     struct FileMove {
         QString sourcePath;    // original location
         QString destPath;      // where it was moved to
+        bool restoreByCopy = false; // source was removed as an exact duplicate
     };
     QString outputFolderName;  // which output folder
     QString irlName;           // who it was sorted as
@@ -40,9 +46,9 @@ public:
                          const QString& outputDir,
                          const QString& outputFolderName);
 
-    // Undo the last sort operation — moves files back to their original locations
-    // Returns list of restored file paths that can be reloaded into the UI
-    QStringList undoLastSort();
+    // Undo the last sort operation and report restored and failed source paths.
+    // Failed entries remain available for another undo attempt.
+    UndoResult undoLastSort();
     bool canUndo() const { return !m_sortHistory.isEmpty(); }
 
     // Update cached groups for a specific account (call after adding account to DB)

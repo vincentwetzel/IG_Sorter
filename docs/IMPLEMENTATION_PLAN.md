@@ -12,7 +12,7 @@ This document is a maintained snapshot of the current application plus follow-up
 - Preview selection and sub-batching, unknown account/person flows, favorites, add-person handling, and account cleanup with search, missing-name filtering, inline edits, and entry removal. Sorting requires a matching database identity; confirming a new IRL-only person creates a name-only database entry.
 - Favorite-name quick-fill counts track successfully handled photos, correct partial failures, and favor less recently used names when photo counts tie.
 - Output numbering cleanup, extension correction, safe file movement, undo for recent sort moves, and report summaries.
-- Exact-byte duplicate checks when sorting batches; confirmed output duplicates are still removed directly from the source with `QFile::remove`.
+- Exact-byte duplicate checks when sorting batches; confirmed output duplicates are removed directly from the source and can be copied back by Undo from the matched output file.
 - Asynchronous source discovery with progress reporting, output cleanup, sorting file actions, deletion, and undo paths to keep the UI responsive. The sorting screen receives completed groups after scanning and consolidating posts for known Personal accounts; Curator and IRL-only groups stay separate, while unknown files may be grouped by save-time proximity within one directory.
 - Recursive duplicate review with cached file hashes, perceptual image matching followed by 16x16 and 128x128 grayscale comparisons, exact SHA-256 fallback, progress, cancellation, streamed groups that remain navigable as results arrive, Recycle Bin deletion, and undo support.
 - Responsive sorting controls: favorite-name quick-fill buttons fit a single row and hide overflow, and thumbnail selection indicators follow the displayed image bounds.
@@ -27,7 +27,7 @@ Items below are opportunities for future work, not claims that the feature is mi
 
 - Add focused automated coverage for filename parsing, database read/write and indexing, grouping, numbering cleanup, duplicate matching, and safe file operations.
 - Review write-failure handling for database save and file operations so failures are consistently surfaced in the UI and report.
-- Revisit automatic exact-duplicate removal: current matches are deleted directly from the source with `QFile::remove`, outside the Recycle Bin and undo flows. Decide whether to make this configurable, reviewable, or recoverable before expanding it.
+- Consider whether automatic exact-duplicate removal should become configurable or reviewable; current matches bypass the Recycle Bin, though the most recent sorting action can restore them from the matched output copy.
 - Document and exercise recovery behavior for interrupted two-phase renames and duplicate-review undo staging.
 
 ### Performance and scale

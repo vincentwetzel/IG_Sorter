@@ -10,6 +10,7 @@
 #include <QSet>
 #include <QThreadPool>
 #include <QtConcurrent>
+#include <algorithm>
 
 namespace {
     QByteArray getFileHash(const QString& filePath) {
@@ -205,10 +206,15 @@ SortResult SorterEngine::sortFiles(const QStringList& filePaths,
         QString duplicatePath = findExactDuplicate(filePath, irlName, m_outputDirs, dirCache);
         if (!duplicatePath.isEmpty()) {
             LogManager::instance()->info(
-                QString("File %1 is an exact duplicate of already sorted file %2. Deleting source.")
+                QString("File %1 is an exact duplicate of already sorted file %2. Removing source.")
                     .arg(sourceInfo.fileName(), duplicatePath));
             if (QFile::remove(filePath)) {
                 result.duplicatesRemoved++;
+                SortOperation::FileMove move;
+                move.sourcePath = filePath;
+                move.destPath = duplicatePath;
+                move.restoreByCopy = true;
+                fileMoves.append(move);
             } else {
                 result.errors++;
                 result.errorMessages.append(
@@ -265,12 +271,12 @@ SortResult SorterEngine::sortFiles(const QStringList& filePaths,
     return result;
 }
 
-QStringList SorterEngine::undoLastSort() {
-    if (m_sortHistory.isEmpty()) return {};
+UndoResult SorterEngine::undoLastSort() {
+    UndoResult result;
+    if (m_sortHistory.isEmpty()) return result;
 
-    SortOperation op = m_sortHistory.takeLast();
-    int successCount = 0;
-    QStringList restoredPaths;  // track restored file paths for reporting
+    SortOperation& op = m_sortHistory.last();
+    QList<SortOperation::FileMove> failedMoves;
 
     // Move files back in reverse order using their ORIGINAL filenames
     for (int i = op.fileMoves.size() - 1; i >= 0; --i) {
@@ -281,20 +287,43 @@ QStringList SorterEngine::undoLastSort() {
         QString originalFileName = origFi.fileName();  // Use the ORIGINAL filename
 
         QString errorMsg;
-        QString restoredPath = FileUtils::safeMove(move.destPath, destDir, originalFileName, &errorMsg);
-        if (!restoredPath.isEmpty()) {
-            successCount++;
-            restoredPaths.append(restoredPath);
+        QString restoredPath;
+        if (move.restoreByCopy) {
+            restoredPath = move.sourcePath;
+            if (!QFile::copy(move.destPath, restoredPath)) {
+                errorMsg = QFile::exists(restoredPath)
+                    ? "Original source path already exists."
+                    : "Failed to copy the duplicate back from the sorted file.";
+                restoredPath.clear();
+            }
         } else {
+            restoredPath = FileUtils::safeMove(move.destPath, destDir, originalFileName, &errorMsg);
+        }
+
+        if (!restoredPath.isEmpty()) {
+            result.restoredPaths.append(restoredPath);
+        } else {
+            failedMoves.append(move);
+            result.failedPaths.append(move.sourcePath);
             LogManager::instance()->warning(
                 QString("Undo failed for %1: %2").arg(destFi.fileName(), errorMsg));
         }
     }
 
-    LogManager::instance()->info(
-        QString("Undo: restored %1/%2 files").arg(successCount).arg(op.fileMoves.size()));
+    if (failedMoves.isEmpty()) {
+        m_sortHistory.removeLast();
+    } else {
+        // Keep only failed entries so a later Undo retries those files without
+        // moving files that were already restored a second time.
+        std::reverse(failedMoves.begin(), failedMoves.end());
+        op.fileMoves = failedMoves;
+    }
 
-    return restoredPaths;
+    LogManager::instance()->info(
+        QString("Undo: restored %1 files, failed to restore %2 files")
+            .arg(result.restoredPaths.size()).arg(result.failedPaths.size()));
+
+    return result;
 }
 
 void SorterEngine::updateCacheForAccount(const QString& accountHandle) {
